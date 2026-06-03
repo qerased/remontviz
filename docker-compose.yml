@@ -15,7 +15,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://remontviz:remontviz@postgres:5432/remontviz
       UPLOADS_DIR: /app/uploads
-      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     volumes:
       - ./data.xlsx:/app/data.xlsx:ro
       - ./uploads:/app/uploads
@@ -28,7 +28,7 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_URL: http://localhost:8000
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     ports:
       - "5173:80"
     depends_on:
