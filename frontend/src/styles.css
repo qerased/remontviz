@@ -121,6 +121,14 @@ ion-content {
   border-top: 1px solid #e3dfd6;
 }
 
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+}
+
 .form-card {
   background: #ffffff;
   border: 1px solid #e3dfd6;
