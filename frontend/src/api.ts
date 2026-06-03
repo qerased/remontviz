@@ -101,6 +101,7 @@ export const api = {
     request<Item>('/items', { method: 'POST', body: JSON.stringify(payload) }),
   updateItem: (id: number, payload: Partial<ItemPayload>) =>
     request<Item>(`/items/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteItem: (id: number) => request<{ ok: boolean }>(`/items/${id}`, { method: 'DELETE' }),
   uploadImage: (itemId: number, file: File) => {
     const body = new FormData();
     body.append('file', file);

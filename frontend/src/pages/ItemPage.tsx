@@ -1,5 +1,6 @@
 import {
   IonBackButton,
+  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
@@ -12,7 +13,7 @@ import {
   IonToolbar
 } from '@ionic/react';
 import { useEffect, useState } from 'react';
-import { RouteComponentProps } from 'react-router';
+import { RouteComponentProps, useHistory } from 'react-router';
 
 import { api, imageUrl, Item } from '../api';
 import { EmptyState, LinkItem } from '../components';
@@ -22,6 +23,7 @@ type Props = RouteComponentProps<{ id: string }>;
 
 export function ItemPage({ match }: Props) {
   const id = Number(match.params.id);
+  const history = useHistory();
   const [item, setItem] = useState<Item | null>(null);
 
   async function load() {
@@ -35,6 +37,13 @@ export function ItemPage({ match }: Props) {
   async function toggleSelected(next: boolean) {
     const updated = await api.updateItem(id, { is_selected: next });
     setItem(updated);
+  }
+
+  async function deleteItem() {
+    const confirmed = window.confirm('Удалить эту позицию?');
+    if (!confirmed) return;
+    await api.deleteItem(id);
+    history.replace('/rooms');
   }
 
   return (
@@ -100,6 +109,11 @@ export function ItemPage({ match }: Props) {
                   </IonItem>
                 )}
                 <LinkItem item={item} />
+                <IonItem lines="none">
+                  <IonButton color="danger" expand="block" onClick={deleteItem}>
+                    Удалить
+                  </IonButton>
+                </IonItem>
               </IonList>
             </div>
           </>
