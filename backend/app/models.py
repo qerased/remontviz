@@ -77,3 +77,11 @@ class Suggestion(TimestampMixin, Base):
     url: Mapped[str] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(String(240), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Task(TimestampMixin, Base):
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    is_done: Mapped[bool] = mapped_column(Boolean, default=False)

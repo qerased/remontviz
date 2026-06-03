@@ -61,6 +61,14 @@ export type Suggestion = {
   created_at: string;
 };
 
+export type Task = {
+  id: number;
+  text: string;
+  is_done: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     headers: init?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
@@ -119,5 +127,10 @@ export const api = {
   suggestions: () => request<Suggestion[]>('/suggestions'),
   createSuggestion: (payload: { url: string; title?: string | null; notes?: string | null }) =>
     request<Suggestion>('/suggestions', { method: 'POST', body: JSON.stringify(payload) }),
-  deleteSuggestion: (id: number) => request<{ ok: boolean }>(`/suggestions/${id}`, { method: 'DELETE' })
+  deleteSuggestion: (id: number) => request<{ ok: boolean }>(`/suggestions/${id}`, { method: 'DELETE' }),
+  tasks: () => request<Task[]>('/tasks'),
+  createTask: (text: string) => request<Task>('/tasks', { method: 'POST', body: JSON.stringify({ text }) }),
+  updateTask: (id: number, payload: { text?: string; is_done?: boolean }) =>
+    request<Task>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteTask: (id: number) => request<{ ok: boolean }>(`/tasks/${id}`, { method: 'DELETE' })
 };

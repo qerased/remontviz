@@ -136,6 +136,15 @@ ion-content {
   margin-bottom: 18px;
 }
 
+.task-form {
+  margin-bottom: 18px;
+}
+
+.task-row.done ion-label {
+  color: #777168;
+  text-decoration: line-through;
+}
+
 .plain-list {
   background: transparent;
 }

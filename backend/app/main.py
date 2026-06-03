@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from .config import settings
 from .database import Base, engine, get_db
 from .importer import clear_all_data, export_xlsx, import_xlsx
-from .models import Category, Item, ItemImage, Room, Suggestion
+from .models import Category, Item, ItemImage, Room, Suggestion, Task
 from .schemas import (
     CategoryCreate,
     CategoryRead,
@@ -23,6 +23,9 @@ from .schemas import (
     RoomRead,
     SuggestionCreate,
     SuggestionRead,
+    TaskCreate,
+    TaskRead,
+    TaskUpdate,
 )
 
 Base.metadata.create_all(bind=engine)
@@ -109,6 +112,50 @@ def delete_suggestion(suggestion_id: int, db: Session = Depends(get_db)):
     if suggestion is None:
         raise HTTPException(status_code=404, detail="Suggestion not found")
     db.delete(suggestion)
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/tasks", response_model=list[TaskRead])
+def list_tasks(db: Session = Depends(get_db)):
+    return db.query(Task).order_by(Task.is_done, Task.created_at.desc(), Task.id.desc()).all()
+
+
+@app.post("/tasks", response_model=TaskRead)
+def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Текст задачи обязателен")
+    task = Task(text=text)
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@app.patch("/tasks/{task_id}", response_model=TaskRead)
+def update_task(task_id: int, payload: TaskUpdate, db: Session = Depends(get_db)):
+    task = db.query(Task).filter(Task.id == task_id).one_or_none()
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if payload.text is not None:
+        text = payload.text.strip()
+        if not text:
+            raise HTTPException(status_code=400, detail="Текст задачи обязателен")
+        task.text = text
+    if payload.is_done is not None:
+        task.is_done = payload.is_done
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int, db: Session = Depends(get_db)):
+    task = db.query(Task).filter(Task.id == task_id).one_or_none()
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    db.delete(task)
     db.commit()
     return {"ok": True}
 

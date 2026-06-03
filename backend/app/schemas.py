@@ -93,3 +93,22 @@ class SuggestionRead(BaseModel):
     title: str | None
     notes: str | None
     created_at: datetime
+
+
+class TaskCreate(BaseModel):
+    text: str
+
+
+class TaskUpdate(BaseModel):
+    text: str | None = None
+    is_done: bool | None = None
+
+
+class TaskRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    text: str
+    is_done: bool
+    created_at: datetime
+    updated_at: datetime
