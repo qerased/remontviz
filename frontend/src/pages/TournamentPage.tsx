@@ -8,6 +8,7 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonInput,
   IonLabel,
   IonPage,
   IonProgressBar,
@@ -62,6 +63,7 @@ export function TournamentPage() {
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [roundDraft, setRoundDraft] = useState<Record<number, { selected: boolean; quantity: string }>>({});
 
   async function load() {
     const nextItems = await api.items();
@@ -79,21 +81,86 @@ export function TournamentPage() {
   const selectedItems = useMemo(() => items.filter((item) => item.is_selected), [items]);
   const progress = rounds.length ? Math.min(roundIndex / rounds.length, 1) : 0;
 
-  async function persistRound(selectedItemId: number | null) {
+  useEffect(() => {
+    if (!currentRound) {
+      setRoundDraft({});
+      return;
+    }
+    const nextDraft: Record<number, { selected: boolean; quantity: string }> = {};
+    currentRound.items.forEach((item) => {
+      nextDraft[item.id] = {
+        selected: item.is_selected,
+        quantity: String(item.quantity ?? 1)
+      };
+    });
+    setRoundDraft(nextDraft);
+  }, [currentRound]);
+
+  function toggleDraftItem(item: Item) {
+    setRoundDraft((current) => {
+      const draft = current[item.id] ?? { selected: item.is_selected, quantity: String(item.quantity ?? 1) };
+      return {
+        ...current,
+        [item.id]: {
+          ...draft,
+          selected: !draft.selected
+        }
+      };
+    });
+  }
+
+  function updateDraftQuantity(item: Item, quantity: string) {
+    setRoundDraft((current) => {
+      const draft = current[item.id] ?? { selected: item.is_selected, quantity: String(item.quantity ?? 1) };
+      return {
+        ...current,
+        [item.id]: {
+          ...draft,
+          selected: true,
+          quantity
+        }
+      };
+    });
+  }
+
+  async function persistRound(skip = false) {
     if (!currentRound) return;
     setSaving(true);
     try {
+      const updates = currentRound.items.map((item) => {
+        const draft = roundDraft[item.id] ?? { selected: item.is_selected, quantity: String(item.quantity ?? 1) };
+        const selected = skip ? false : draft.selected;
+        const parsedQuantity = Number(String(draft.quantity).replace(',', '.'));
+        const quantity = Number.isFinite(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : item.quantity ?? 1;
+        const total_price = item.price !== null ? item.price * quantity : item.total_price;
+        return {
+          item,
+          selected,
+          quantity,
+          total_price
+        };
+      });
       await Promise.all(
-        currentRound.items.map((item) =>
-          api.updateItem(item.id, { is_selected: selectedItemId !== null && item.id === selectedItemId })
+        updates.map(({ item, selected, quantity, total_price }) =>
+          api.updateItem(item.id, {
+            is_selected: selected,
+            quantity,
+            total_price
+          })
         )
       );
       setItems((current) =>
-        current.map((item) =>
-          item.room_id === currentRound.roomId && item.category_id === currentRound.categoryId
-            ? { ...item, is_selected: selectedItemId !== null && item.id === selectedItemId }
-            : item
-        )
+        current.map((item) => {
+          const update = updates.find((candidate) => candidate.item.id === item.id);
+          return update
+            ? {
+                ...item,
+                is_selected: update.selected,
+                quantity: update.quantity,
+                total_price: update.total_price
+              }
+            : item;
+        })
       );
       if (roundIndex + 1 >= rounds.length) {
         setFinished(true);
@@ -110,6 +177,53 @@ export function TournamentPage() {
   function restart() {
     setRoundIndex(0);
     setFinished(false);
+  }
+
+  function renderTournamentCard(item: Item) {
+    const draft = roundDraft[item.id];
+    const quantity = Number(String(draft?.quantity ?? item.quantity ?? 1).replace(',', '.'));
+    const displayTotal =
+      item.price !== null && Number.isFinite(quantity) && quantity > 0
+        ? item.price * quantity
+        : item.total_price ?? item.price;
+
+    return (
+      <IonCard
+        key={item.id}
+        button
+        className={`item-card tournament-card ${draft?.selected ? 'selected' : ''}`}
+        onClick={() => toggleDraftItem(item)}
+      >
+        {item.images[0] ? (
+          <img className="item-cover" src={imageUrl(item.images[0])} alt={item.title} loading="lazy" />
+        ) : (
+          <div className="item-cover placeholder">
+            <IonIcon icon={imageOutline} />
+          </div>
+        )}
+        <IonCardContent>
+          <div className="item-title">{item.title}</div>
+          <div className="item-price">{money(displayTotal)}</div>
+          {item.dimensions && <div className="tournament-dimensions">{item.dimensions}</div>}
+          {draft?.selected && (
+            <div className="tournament-pick-controls" onClick={(event) => event.stopPropagation()}>
+              <IonBadge color="success">
+                <IonIcon icon={checkmarkCircleOutline} /> Выбрано
+              </IonBadge>
+              <IonInput
+                label="Количество"
+                labelPlacement="stacked"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={draft.quantity}
+                onIonInput={(event) => updateDraftQuantity(item, String(event.detail.value ?? ''))}
+              />
+            </div>
+          )}
+        </IonCardContent>
+      </IonCard>
+    );
   }
 
   return (
@@ -191,35 +305,13 @@ export function TournamentPage() {
                 </IonChip>
               </div>
               <div className="item-grid tournament-grid">
-                {currentRound.items.map((item) => (
-                  <IonCard
-                    key={item.id}
-                    button
-                    className={`item-card tournament-card ${item.is_selected ? 'selected' : ''}`}
-                    onClick={() => persistRound(item.id)}
-                  >
-                    {item.images[0] ? (
-                      <img className="item-cover" src={imageUrl(item.images[0])} alt={item.title} loading="lazy" />
-                    ) : (
-                      <div className="item-cover placeholder">
-                        <IonIcon icon={imageOutline} />
-                      </div>
-                    )}
-                    <IonCardContent>
-                      <div className="item-title">{item.title}</div>
-                      <div className="item-price">{money(item.total_price ?? item.price)}</div>
-                      {item.dimensions && <div className="tournament-dimensions">{item.dimensions}</div>}
-                      {item.is_selected && (
-                        <IonBadge color="success">
-                          <IonIcon icon={checkmarkCircleOutline} /> Выбрано
-                        </IonBadge>
-                      )}
-                    </IonCardContent>
-                  </IonCard>
-                ))}
+                {currentRound.items.map((item) => renderTournamentCard(item))}
               </div>
               <div className="tournament-actions">
-                <IonButton disabled={saving} color="medium" fill="outline" onClick={() => persistRound(null)}>
+                <IonButton disabled={saving} onClick={() => persistRound(false)}>
+                  Сохранить и дальше
+                </IonButton>
+                <IonButton disabled={saving} color="medium" fill="outline" onClick={() => persistRound(true)}>
                   Пропустить категорию
                 </IonButton>
               </div>

@@ -172,6 +172,20 @@ ion-content {
   font-size: 13px;
 }
 
+.tournament-pick-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.tournament-pick-controls ion-input {
+  --background: #f7f6f2;
+  --padding-start: 10px;
+  --padding-end: 10px;
+  border: 1px solid #d8d2c8;
+  border-radius: 8px;
+}
+
 .tournament-actions {
   display: flex;
   flex-wrap: wrap;
