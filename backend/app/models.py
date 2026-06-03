@@ -68,3 +68,12 @@ class ItemImage(TimestampMixin, Base):
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 
     item: Mapped[Item] = relationship(back_populates="images")
+
+
+class Suggestion(TimestampMixin, Base):
+    __tablename__ = "suggestions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)

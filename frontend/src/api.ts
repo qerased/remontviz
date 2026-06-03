@@ -53,6 +53,14 @@ export type ItemPayload = {
   notes?: string | null;
 };
 
+export type Suggestion = {
+  id: number;
+  url: string;
+  title: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     headers: init?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
@@ -106,5 +114,9 @@ export const api = {
   },
   clearData: () =>
     request<{ items: number; images: number; rooms: number; categories: number }>('/data', { method: 'DELETE' }),
-  exportUrl: () => `${API_URL}/export/xlsx`
+  exportUrl: () => `${API_URL}/export/xlsx`,
+  suggestions: () => request<Suggestion[]>('/suggestions'),
+  createSuggestion: (payload: { url: string; title?: string | null; notes?: string | null }) =>
+    request<Suggestion>('/suggestions', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteSuggestion: (id: number) => request<{ ok: boolean }>(`/suggestions/${id}`, { method: 'DELETE' })
 };

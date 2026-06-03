@@ -77,3 +77,19 @@ class ItemRead(ItemBase):
     images: list[ImageRead] = []
     created_at: datetime
     updated_at: datetime
+
+
+class SuggestionCreate(BaseModel):
+    url: str
+    title: str | None = None
+    notes: str | None = None
+
+
+class SuggestionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    url: str
+    title: str | None
+    notes: str | None
+    created_at: datetime

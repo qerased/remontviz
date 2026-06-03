@@ -132,6 +132,14 @@ ion-content {
   display: none;
 }
 
+.suggestion-form {
+  margin-bottom: 18px;
+}
+
+.plain-list {
+  background: transparent;
+}
+
 .file-item {
   --min-height: 76px;
 }

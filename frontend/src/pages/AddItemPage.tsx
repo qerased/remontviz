@@ -15,12 +15,13 @@ import {
   IonToolbar
 } from '@ionic/react';
 import { FormEvent, useEffect, useState } from 'react';
-import { useHistory } from 'react-router';
+import { useHistory, useLocation } from 'react-router';
 
 import { api, Category, Room } from '../api';
 
 export function AddItemPage() {
   const history = useHistory();
+  const location = useLocation();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [roomId, setRoomId] = useState<number>();
@@ -49,6 +50,26 @@ export function AddItemPage() {
     load().catch(console.error);
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const suggestedUrl = params.get('url');
+    const suggestedTitle = params.get('title');
+    if (suggestedUrl) {
+      setUrl(suggestedUrl);
+      setLinkLabel((current) => {
+        if (current) return current;
+        try {
+          return new URL(suggestedUrl).hostname.replace(/^www\./, '');
+        } catch {
+          return 'Ссылка';
+        }
+      });
+    }
+    if (suggestedTitle) {
+      setTitle(suggestedTitle);
+    }
+  }, [location.search]);
+
   async function save(event: FormEvent) {
     event.preventDefault();
     let finalRoomId = roomId;
@@ -74,6 +95,10 @@ export function AddItemPage() {
     });
     if (file) {
       await api.uploadImage(item.id, file);
+    }
+    const suggestionId = new URLSearchParams(location.search).get('suggestionId');
+    if (suggestionId) {
+      await api.deleteSuggestion(Number(suggestionId));
     }
     history.push(`/items/${item.id}`);
   }

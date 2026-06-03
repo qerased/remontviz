@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from .config import settings
 from .database import Base, engine, get_db
 from .importer import clear_all_data, export_xlsx, import_xlsx
-from .models import Category, Item, ItemImage, Room
+from .models import Category, Item, ItemImage, Room, Suggestion
 from .schemas import (
     CategoryCreate,
     CategoryRead,
@@ -21,6 +21,8 @@ from .schemas import (
     ItemUpdate,
     RoomCreate,
     RoomRead,
+    SuggestionCreate,
+    SuggestionRead,
 )
 
 Base.metadata.create_all(bind=engine)
@@ -79,6 +81,36 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(category)
     return category
+
+
+@app.get("/suggestions", response_model=list[SuggestionRead])
+def list_suggestions(db: Session = Depends(get_db)):
+    return db.query(Suggestion).order_by(Suggestion.created_at.desc(), Suggestion.id.desc()).all()
+
+
+@app.post("/suggestions", response_model=SuggestionRead)
+def create_suggestion(payload: SuggestionCreate, db: Session = Depends(get_db)):
+    suggestion = Suggestion(
+        url=payload.url.strip(),
+        title=payload.title.strip() if payload.title else None,
+        notes=payload.notes.strip() if payload.notes else None,
+    )
+    if not suggestion.url:
+        raise HTTPException(status_code=400, detail="Ссылка обязательна")
+    db.add(suggestion)
+    db.commit()
+    db.refresh(suggestion)
+    return suggestion
+
+
+@app.delete("/suggestions/{suggestion_id}")
+def delete_suggestion(suggestion_id: int, db: Session = Depends(get_db)):
+    suggestion = db.query(Suggestion).filter(Suggestion.id == suggestion_id).one_or_none()
+    if suggestion is None:
+        raise HTTPException(status_code=404, detail="Suggestion not found")
+    db.delete(suggestion)
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/items", response_model=list[ItemRead])
