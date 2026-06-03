@@ -1,7 +1,11 @@
+import re
+import shutil
+from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.drawing.image import Image as XlsxImage
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -137,3 +141,111 @@ def import_xlsx(db: Session, file_path: Path) -> dict[str, int]:
 
     db.commit()
     return {"items": created_items, "images": created_images}
+
+
+def clear_all_data(db: Session) -> dict[str, int]:
+    counts = {
+        "items": db.query(Item).count(),
+        "images": db.query(ItemImage).count(),
+        "rooms": db.query(Room).count(),
+        "categories": db.query(Category).count(),
+    }
+    db.query(ItemImage).delete()
+    db.query(Item).delete()
+    db.query(Room).delete()
+    db.query(Category).delete()
+    db.commit()
+
+    if settings.uploads_dir.exists():
+        for child in settings.uploads_dir.iterdir():
+            if child.name == ".gitkeep":
+                continue
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    return counts
+
+
+def _safe_sheet_name(name: str) -> str:
+    cleaned = re.sub(r"[\[\]:*?/\\]", " ", name).strip()
+    return (cleaned or "Room")[:31]
+
+
+def export_xlsx(db: Session) -> BytesIO:
+    wb = Workbook()
+    default_sheet = wb.active
+    wb.remove(default_sheet)
+
+    rooms = db.query(Room).order_by(Room.sort_order, Room.name).all()
+    for room in rooms:
+        ws = wb.create_sheet(_safe_sheet_name(room.name))
+        ws.append([room.name])
+        ws.append(
+            [
+                "Штука",
+                "Ссылка",
+                "Размеры",
+                "Картинка",
+                "Цена за 1 шт",
+                "Нужно шт",
+                "Итоговая стоимость",
+                "Берем",
+                "Категория",
+                "Заметка",
+            ]
+        )
+        ws.column_dimensions["A"].width = 32
+        ws.column_dimensions["B"].width = 22
+        ws.column_dimensions["C"].width = 22
+        ws.column_dimensions["D"].width = 24
+        ws.column_dimensions["I"].width = 24
+        ws.column_dimensions["J"].width = 36
+
+        items = (
+            db.query(Item)
+            .filter(Item.room_id == room.id)
+            .order_by(Item.category_id, Item.id)
+            .all()
+        )
+        for item in items:
+            row = ws.max_row + 1
+            ws.append(
+                [
+                    item.title,
+                    item.link_label,
+                    item.dimensions,
+                    None,
+                    item.price,
+                    item.quantity,
+                    item.total_price,
+                    item.is_selected,
+                    item.category.name,
+                    item.notes,
+                ]
+            )
+            if item.url:
+                cell = ws.cell(row, 2)
+                cell.hyperlink = item.url
+                cell.style = "Hyperlink"
+
+            if item.images:
+                image_path = settings.uploads_dir / item.images[0].file_path
+                if image_path.exists():
+                    try:
+                        image = XlsxImage(image_path)
+                        image.width = min(image.width, 180)
+                        image.height = min(image.height, 180)
+                        ws.add_image(image, f"D{row}")
+                        ws.row_dimensions[row].height = 120
+                    except Exception:
+                        ws.cell(row, 4).value = item.images[0].file_path
+
+    if not wb.sheetnames:
+        ws = wb.create_sheet("Смета")
+        ws.append(["Нет данных"])
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output

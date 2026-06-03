@@ -1,15 +1,17 @@
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from .config import settings
 from .database import Base, engine, get_db
-from .importer import import_xlsx
+from .importer import clear_all_data, export_xlsx, import_xlsx
 from .models import Category, Item, ItemImage, Room
 from .schemas import (
     CategoryCreate,
@@ -192,3 +194,33 @@ def import_default_xlsx(db: Session = Depends(get_db)):
     if not path.exists():
         raise HTTPException(status_code=404, detail="data.xlsx not found")
     return import_xlsx(db, path)
+
+
+@app.post("/import/xlsx-upload")
+async def import_uploaded_xlsx(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Нужен файл .xlsx")
+
+    with NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
+        tmp.write(await file.read())
+        tmp_path = Path(tmp.name)
+    try:
+        return import_xlsx(db, tmp_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+@app.delete("/data")
+def delete_all_data(db: Session = Depends(get_db)):
+    return clear_all_data(db)
+
+
+@app.get("/export/xlsx")
+def export_current_xlsx(db: Session = Depends(get_db)):
+    output = export_xlsx(db)
+    headers = {"Content-Disposition": 'attachment; filename="remontviz-export.xlsx"'}
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )

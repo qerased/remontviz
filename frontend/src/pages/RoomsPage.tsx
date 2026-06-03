@@ -9,9 +9,10 @@ import {
   IonRefresher,
   IonRefresherContent,
   IonTitle,
+  IonToast,
   IonToolbar
 } from '@ionic/react';
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, Category, Item, Room } from '../api';
 import { EmptyState, ItemCard } from '../components';
@@ -23,18 +24,26 @@ export function RoomsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [activeRoom, setActiveRoom] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function load() {
-    setLoading(true);
-    const [nextRooms, nextCategories, nextItems] = await Promise.all([
-      api.rooms(),
-      api.categories(),
-      api.items(activeRoom ? { room_id: activeRoom } : {})
-    ]);
-    setRooms(nextRooms);
-    setCategories(nextCategories);
-    setItems(nextItems);
-    setLoading(false);
+    try {
+      setLoading(true);
+      const [nextRooms, nextCategories, nextItems] = await Promise.all([
+        api.rooms(),
+        api.categories(),
+        api.items(activeRoom ? { room_id: activeRoom } : {})
+      ]);
+      setRooms(nextRooms);
+      setCategories(nextCategories);
+      setItems(nextItems);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Не удалось загрузить данные');
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -47,9 +56,36 @@ export function RoomsPage() {
     return counts;
   }, [items]);
 
-  async function runImport() {
-    await api.importXlsx();
-    await load();
+  async function runImport(file: File) {
+    try {
+      setImporting(true);
+      const result = await api.uploadImportXlsx(file);
+      await load();
+      setToastMessage(`Импорт завершен: позиций ${result.items}, картинок ${result.images}`);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Импорт не удался');
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function onImportFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await runImport(file);
+  }
+
+  async function clearData() {
+    const confirmed = window.confirm('Удалить все комнаты, категории, позиции и картинки?');
+    if (!confirmed) return;
+    try {
+      const result = await api.clearData();
+      await load();
+      setToastMessage(`Удалено: позиций ${result.items}, картинок ${result.images}`);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : 'Очистка не удалась');
+    }
   }
 
   return (
@@ -58,7 +94,15 @@ export function RoomsPage() {
         <IonToolbar>
           <IonTitle>Комнаты</IonTitle>
           <IonButtons slot="end">
-            <IonButton onClick={runImport}>Импорт</IonButton>
+            <IonButton fill="clear" href={api.exportUrl()} target="_blank">
+              Экспорт
+            </IonButton>
+            <IonButton fill="clear" color="danger" onClick={clearData}>
+              Очистить
+            </IonButton>
+            <IonButton disabled={importing} onClick={() => fileInputRef.current?.click()}>
+              {importing ? 'Импорт...' : 'Импорт'}
+            </IonButton>
           </IonButtons>
         </IonToolbar>
       </IonHeader>
@@ -66,6 +110,13 @@ export function RoomsPage() {
         <IonRefresher slot="fixed" onIonRefresh={(event) => load().finally(() => event.detail.complete())}>
           <IonRefresherContent />
         </IonRefresher>
+        <input
+          ref={fileInputRef}
+          className="hidden-file-input"
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={onImportFileChange}
+        />
         <main className="page-shell">
           <div className="summary-grid">
             <div className="summary-tile">
@@ -121,6 +172,12 @@ export function RoomsPage() {
             </div>
           )}
         </main>
+        <IonToast
+          isOpen={Boolean(toastMessage)}
+          message={toastMessage}
+          duration={3500}
+          onDidDismiss={() => setToastMessage('')}
+        />
       </IonContent>
     </IonPage>
   );

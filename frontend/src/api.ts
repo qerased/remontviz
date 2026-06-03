@@ -59,7 +59,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init
   });
   if (!response.ok) {
-    throw new Error(await response.text());
+    const text = await response.text();
+    let message = text || `HTTP ${response.status}`;
+    try {
+      const parsed = JSON.parse(text) as { detail?: string };
+      message = parsed.detail ?? message;
+    } catch {
+      // Keep the original response text if it is not JSON.
+    }
+    throw new Error(message);
   }
   return response.json();
 }
@@ -90,5 +98,13 @@ export const api = {
     body.append('file', file);
     return request<Item>(`/items/${itemId}/images`, { method: 'POST', body });
   },
-  importXlsx: () => request<{ items: number; images: number }>('/import/xlsx', { method: 'POST' })
+  importXlsx: () => request<{ items: number; images: number }>('/import/xlsx', { method: 'POST' }),
+  uploadImportXlsx: (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<{ items: number; images: number }>('/import/xlsx-upload', { method: 'POST', body });
+  },
+  clearData: () =>
+    request<{ items: number; images: number; rooms: number; categories: number }>('/data', { method: 'DELETE' }),
+  exportUrl: () => `${API_URL}/export/xlsx`
 };
