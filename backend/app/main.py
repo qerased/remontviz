@@ -248,9 +248,10 @@ def delete_all_data(db: Session = Depends(get_db)):
 
 
 @app.get("/export/xlsx")
-def export_current_xlsx(db: Session = Depends(get_db)):
-    output = export_xlsx(db)
-    headers = {"Content-Disposition": 'attachment; filename="remontviz-export.xlsx"'}
+def export_current_xlsx(selected_only: bool = False, db: Session = Depends(get_db)):
+    output = export_xlsx(db, selected_only=selected_only)
+    filename = "remontviz-selected.xlsx" if selected_only else "remontviz-export.xlsx"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
     return StreamingResponse(
         output,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

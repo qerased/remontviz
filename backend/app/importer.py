@@ -172,7 +172,7 @@ def _safe_sheet_name(name: str) -> str:
     return (cleaned or "Room")[:31]
 
 
-def export_xlsx(db: Session) -> BytesIO:
+def export_xlsx(db: Session, selected_only: bool = False) -> BytesIO:
     wb = Workbook()
     default_sheet = wb.active
     wb.remove(default_sheet)
@@ -202,12 +202,13 @@ def export_xlsx(db: Session) -> BytesIO:
         ws.column_dimensions["I"].width = 24
         ws.column_dimensions["J"].width = 36
 
-        items = (
-            db.query(Item)
-            .filter(Item.room_id == room.id)
-            .order_by(Item.category_id, Item.id)
-            .all()
-        )
+        query = db.query(Item).filter(Item.room_id == room.id)
+        if selected_only:
+            query = query.filter(Item.is_selected.is_(True))
+        items = query.order_by(Item.category_id, Item.id).all()
+        if selected_only and not items:
+            wb.remove(ws)
+            continue
         for item in items:
             row = ws.max_row + 1
             ws.append(

@@ -12,7 +12,14 @@ import {
   setupIonicReact
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { addCircleOutline, checkmarkCircleOutline, gridOutline, homeOutline, linkOutline } from 'ionicons/icons';
+import {
+  addCircleOutline,
+  checkmarkCircleOutline,
+  gitCompareOutline,
+  gridOutline,
+  homeOutline,
+  linkOutline
+} from 'ionicons/icons';
 
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
@@ -28,6 +35,7 @@ import { ItemPage } from './pages/ItemPage';
 import { RoomsPage } from './pages/RoomsPage';
 import { SelectedPage } from './pages/SelectedPage';
 import { SuggestionsPage } from './pages/SuggestionsPage';
+import { TournamentPage } from './pages/TournamentPage';
 
 setupIonicReact();
 
@@ -40,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
             <Route exact path="/rooms" component={RoomsPage} />
             <Route exact path="/categories" component={CategoriesPage} />
             <Route exact path="/suggestions" component={SuggestionsPage} />
+            <Route exact path="/tournament" component={TournamentPage} />
             <Route exact path="/selected" component={SelectedPage} />
             <Route exact path="/add" component={AddItemPage} />
             <Route exact path="/items/:id" component={ItemPage} />
@@ -59,6 +68,10 @@ createRoot(document.getElementById('root')!).render(
             <IonTabButton tab="suggestions" href="/suggestions">
               <IonIcon icon={linkOutline} />
               <IonLabel>Предложения</IonLabel>
+            </IonTabButton>
+            <IonTabButton tab="tournament" href="/tournament">
+              <IonIcon icon={gitCompareOutline} />
+              <IonLabel>Турнир</IonLabel>
             </IonTabButton>
             <IonTabButton tab="selected" href="/selected">
               <IonIcon icon={checkmarkCircleOutline} />

@@ -140,6 +140,59 @@ ion-content {
   background: transparent;
 }
 
+.tournament-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px 0 14px;
+}
+
+.tournament-head h1 {
+  margin: 2px 0 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.tournament-grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.tournament-card {
+  border-width: 2px;
+}
+
+.tournament-card.selected {
+  border-color: var(--ion-color-success);
+}
+
+.tournament-dimensions {
+  margin: 8px 0;
+  color: #68645c;
+  font-size: 13px;
+}
+
+.tournament-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+@media (max-width: 520px) {
+  .tournament-head {
+    display: block;
+  }
+
+  .tournament-head h1 {
+    font-size: 20px;
+  }
+
+  .tournament-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .file-item {
   --min-height: 76px;
 }

@@ -115,7 +115,7 @@ export const api = {
   },
   clearData: () =>
     request<{ items: number; images: number; rooms: number; categories: number }>('/data', { method: 'DELETE' }),
-  exportUrl: () => `${API_URL}/export/xlsx`,
+  exportUrl: (selectedOnly = false) => `${API_URL}/export/xlsx${selectedOnly ? '?selected_only=true' : ''}`,
   suggestions: () => request<Suggestion[]>('/suggestions'),
   createSuggestion: (payload: { url: string; title?: string | null; notes?: string | null }) =>
     request<Suggestion>('/suggestions', { method: 'POST', body: JSON.stringify(payload) }),
